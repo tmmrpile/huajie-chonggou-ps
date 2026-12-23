@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>画界重构 AI</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background-color: #323232;
+      color: #e2e2e2;
+      font-family: "Microsoft YaHei", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 12px;
+      line-height: 1.45;
+      overflow-x: hidden;
+      overflow-y: auto;
+    }
+
+    .header, label, button, .hint {
+      user-select: none;
+    }
+
+    .container {
+      display: flex;
+      flex-direction: column;
+      min-height: 100%;
+      padding: 10px 12px 12px;
+      gap: 9px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 7px;
+      border-bottom: 1px solid #454545;
+    }
+
+    .header-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #f3f3f3;
+      letter-spacing: 0.3px;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .header-badge {
+      font-size: 10px;
+      color: #9ec5fe;
+      background-color: #1f334d;
+      border: 1px solid #2b4c75;
+      padding: 1px 6px;
+      border-radius: 3px;
+    }
+
+    .btn-guide-toggle {
+      background: #3a3a3a;
+      color: #cfcfcf;
+      border: 1px solid #505050;
+      border-radius: 3px;
+      padding: 1px 6px;
+      font-size: 10px;
+      cursor: pointer;
+    }
+
+    .btn-guide-toggle:hover {
+      background: #484848;
+      color: #ffffff;
+    }
+
+    .btn-update {
+      background: #333b47;
+      color: #a8ccf5;
+      border: 1px solid #485d78;
+      border-radius: 3px;
+      padding: 1px 6px;
+      font-size: 10px;
+      cursor: pointer;
+    }
+
+    .btn-update:hover:not(:disabled) {
+      background: #3e4b5e;
+      color: #ffffff;
+    }
+
+    .btn-update:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-update.has-update {
+      background: #1f6feb;
+      color: #ffffff;
+      border-color: #388bfd;
+      font-weight: 600;
+    }
+
+    /* 动态智能引导条 */
+    .guide-bar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 8px;
+      border-radius: 4px;
+      border: 1px solid #304c6b;
+      border-left-width: 3px;
+      background-color: #1f2e3f;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .guide-bar.hidden {
+      display: none;
+    }
+
+    .guide-bar.guide-info {
+      background-color: #1f2d3d;
+      border-color: #2f4b6a;
+      border-left-color: #4ea1ff;
+    }
+
+    .guide-bar.guide-warn {
+      background-color: #362c1c;
+      border-color: #634d22;
+      border-left-color: #f0b857;
+    }
+
+    .guide-bar.guide-error {
+      background-color: #3a2123;
+      border-color: #6e3237;
+      border-left-color: #ff7b72;
+    }
+
+    .guide-bar.guide-success {
+      background-color: #1d3224;
+      border-color: #2d5a3b;
+      border-left-color: #6bd98e;
+    }
+
+    .guide-main {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .guide-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #eaf3ff;
+      margin-bottom: 2px;
+      line-height: 1.35;
+    }
+
+    .guide-bar.guide-warn .guide-title {
+      color: #ffd584;
+    }
+
+    .guide-bar.guide-error .guide-title {
+      color: #ff9e97;
+    }
+
+    .guide-bar.guide-success .guide-title {
+      color: #8ee8ab;
+    }
+
+    .guide-desc {
+      font-size: 10.5px;
+      color: #cfd6df;
+      line-height: 1.45;
+      word-break: break-word;
+    }
+
+    .guide-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .guide-action-btn {
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 3px;
+      padding: 2px 7px;
+      font-size: 10.5px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .guide-action-btn:hover {
+      background: rgba(255, 255, 255, 0.22);
+    }
+
+    .guide-close {
+      background: none;
+      border: none;
+      color: #9aa5b1;
+      font-size: 14px;
+      line-height: 1;
+      padding: 0 2px;
+      cursor: pointer;
+    }
+
+    .guide-close:hover {
+      color: #ffffff;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .field label {
+      font-size: 11px;
+      color: #bdbdbd;
+      font-weight: 500;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+    }
+
+    input[type="password"],
+    input[type="text"],
+    input[type="number"],
+    select,
+    textarea {
+      width: 100%;
+      background-color: #212121;
+      color: #f0f0f0;
+      border: 1px solid #4a4a4a;
+      border-radius: 3px;
+      padding: 5px 8px;
+      font-family: inherit;
+      font-size: 12px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      border-color: #2680eb;
+    }
+
+    input::placeholder,
+    textarea::placeholder {
+      color: #6e6e6e;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 70px;
+      max-height: 180px;
+      line-height: 1.5;
+      user-select: text;
+      -webkit-user-select: text;
+      ime-mode: active;
+    }
+
+    input[type="password"],
+    input[type="text"],
+    input[type="number"] {
+      user-select: text;
+      -webkit-user-select: text;
+      ime-mode: active;
+    }
+
+    select {
+      cursor: pointer;
+    }
+
+    .btn-icon {
+      flex-shrink: 0;
+      background-color: #3f3f3f;
+      color: #d6d6d6;
+      border: 1px solid #525252;
+      border-radius: 3px;
+      padding: 5px 8px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .btn-icon:hover:not(:disabled) {
+      background-color: #4d4d4d;
+    }
+
+    .btn-icon:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-tool {
+      background-color: #3a3a3a;
+      color: #e4e4e4;
+      border: 1px solid #505050;
+      border-radius: 3px;
+      padding: 5px 4px;
+      font-size: 11px;
+      cursor: pointer;
+      text-align: center;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-tool:hover:not(:disabled) {
+      background-color: #474747;
+      border-color: #646464;
+    }
+
+    .btn-tool:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-mini {
+      background: #3b3b3b;
+      color: #9ec5fe;
+      border: 1px solid #4e5b6e;
+      border-radius: 3px;
+      padding: 1px 6px;
+      font-size: 10.5px;
+      cursor: pointer;
+    }
+
+    .btn-mini:hover:not(:disabled) {
+      background: #484848;
+    }
+
+    .btn-mini:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .balance-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 4px 8px;
+      background-color: #252930;
+      border: 1px solid #3f4652;
+      border-radius: 3px;
+      font-size: 11px;
+    }
+
+    .balance-text {
+      color: #b8c7dc;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .balance-text.ok {
+      color: #6bd98e;
+    }
+
+    .balance-text.low {
+      color: #f0b857;
+    }
+
+    .balance-text.err {
+      color: #ff7b72;
+    }
+
+    /* 参考图槽位 */
+    .ref-slots {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .ref-slot {
+      position: relative;
+      height: 68px;
+      background-color: #222222;
+      border: 1px dashed #555555;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      overflow: hidden;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .ref-slot:hover,
+    .ref-slot.dragover {
+      border-color: #2680eb;
+      background-color: #262c36;
+    }
+
+    .ref-slot.has-img {
+      border-style: solid;
+      border-color: #4a6b94;
+    }
+
+    .ref-placeholder {
+      text-align: center;
+      color: #7c7c7c;
+      font-size: 10.5px;
+      line-height: 1.35;
+      padding: 4px;
+      pointer-events: none;
+    }
+
+    .ref-thumb {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: none;
+      background-color: #181818;
+    }
+
+    .ref-slot.has-img .ref-placeholder {
+      display: none;
+    }
+
+    .ref-slot.has-img .ref-thumb {
+      display: block;
+    }
+
+    .ref-remove {
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(0, 0, 0, 0.72);
+      color: #ffffff;
+      font-size: 12px;
+      line-height: 18px;
+      text-align: center;
+      cursor: pointer;
+      display: none;
+    }
+
+    .ref-slot.has-img .ref-remove {
+      display: block;
+    }
+
+    .ref-remove:hover {
+      background: #d93838;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 6px;
+      background-color: #282828;
+      border: 1px solid #404040;
+      border-radius: 3px;
+      cursor: pointer;
+    }
+
+    .checkbox-row input[type="checkbox"] {
+      width: auto;
+      cursor: pointer;
+      accent-color: #1473e6;
+    }
+
+    .checkbox-row span {
+      font-size: 11px;
+      color: #d0d0d0;
+    }
+
+    .btn-primary {
+      width: 100%;
+      background-color: #1473e6;
+      color: #ffffff;
+      border: none;
+      border-radius: 4px;
+      padding: 9px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background-color: #0d66d0;
+    }
+
+    .btn-primary:active:not(:disabled) {
+      background-color: #095aba;
+    }
+
+    .btn-primary:disabled {
+      background-color: #3d5a7a;
+      color: #a8b7c9;
+      cursor: not-allowed;
+      opacity: 0.8;
+    }
+
+    .log-section {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 105px;
+      gap: 4px;
+    }
+
+    .log-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .log-clear {
+      background: none;
+      border: none;
+      color: #8f8f8f;
+      font-size: 11px;
+      cursor: pointer;
+      padding: 0 2px;
+    }
+
+    .log-clear:hover {
+      color: #d6d6d6;
+    }
+
+    .log-box {
+      flex: 1;
+      min-height: 90px;
+      max-height: 180px;
+      background-color: #1b1b1b;
+      border: 1px solid #424242;
+      border-radius: 3px;
+      padding: 7px 8px;
+      overflow-y: auto;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 11px;
+      line-height: 1.5;
+      user-select: text;
+      word-break: break-word;
+    }
+
+    .log-entry {
+      margin-bottom: 3px;
+    }
+
+    .log-time {
+      color: #6f6f6f;
+      margin-right: 5px;
+    }
+
+    .log-info {
+      color: #cccccc;
+    }
+
+    .log-success {
+      color: #6bd98e;
+    }
+
+    .log-warn {
+      color: #f0b857;
+    }
+
+    .log-error {
+      color: #ff7b72;
+    }
+
+    .hint {
+      font-size: 10px;
+      color: #8c8c8c;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <span class="header-title">画界重构 AI</span>
+      <div class="header-right">
+        <button id="btnCheckUpdate" type="button" class="btn-update" title="在线检查是否有新版本并一键升级">检查更新</button>
+        <button id="btnToggleGuide" type="button" class="btn-guide-toggle" title="显示/隐藏智能新手引导与排错提示">引导</button>
+        <span class="header-badge">v2.1.0</span>
+      </div>
+    </div>
+
+    <div id="guideBar" class="guide-bar guide-info">
+      <div class="guide-main">
+        <div id="guideTitle" class="guide-title">正在初始化...</div>
+        <div id="guideDesc" class="guide-desc"></div>
+      </div>
+      <div class="guide-actions">
+        <button id="guideActionBtn" type="button" class="guide-action-btn" style="display: none;"></button>
+        <button id="guideCloseBtn" type="button" class="guide-close" title="收起引导条（遇到报错时会自动重新弹出）">×</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="field-header">
+        <label for="apiKey">APIYI Key</label>
+        <button id="btnGetKey" type="button" class="btn-mini" title="打开 APIYI 官网注册并获取密钥">注册获取 Key ↗</button>
+      </div>
+      <div class="input-row">
+        <input id="apiKey" type="password" placeholder="请输入 sk-... 密钥（自动本地保存）" autocomplete="off" />
+        <button id="toggleKeyBtn" type="button" class="btn-icon" title="显示/隐藏密钥">显示</button>
+      </div>
+      <div class="balance-bar">
+        <span id="balanceText" class="balance-text">余额：填入 Key 后可查询</span>
+        <button id="btnRefreshBalance" type="button" class="btn-mini" title="查询当前 Key 剩余额度">刷新余额</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="modelSelect">模型选择</label>
+      <select id="modelSelect">
+        <option value="gemini-3.1-flash-image-preview">gemini-3.1-flash-image-preview（Chat 透传）</option>
+        <option value="gpt-image-2.6-all">gpt-image-2.6-all（Edits / Chat 自动适配）</option>
+      </select>
+    </div>
+
+    <!-- 快捷选区与画风识别工具栏 -->
+    <div class="field">
+      <label>智能辅助（选区 / 背景识别）</label>
+      <div class="grid-3">
+        <button id="btnSelectSubject" type="button" class="btn-tool" title="自动识别并选中画面主体">智能选主体</button>
+        <button id="btnSelectBg" type="button" class="btn-tool" title="自动选中主体并反选为背景">智能选背景</button>
+        <button id="btnAnalyzeStyle" type="button" class="btn-tool" title="AI 分析整图画风与光影，自动写入指令">识别画风/背景</button>
+      </div>
+      <div class="input-row" style="margin-top: 2px;">
+        <input id="semanticTargetInput" type="text" placeholder="AI 语义选区：如 女人 / 左边神庙 / 角色武器" autocomplete="off" />
+        <button id="btnSemanticSelect" type="button" class="btn-tool" style="flex-shrink: 0; padding: 5px 10px;" title="输入任意目标，由 AI 自动在 PS 画布中框出选区">AI 选区</button>
+      </div>
+    </div>
+
+    <!-- 参考图输入区（1~2 张） -->
+    <div class="field">
+      <div class="field-header">
+        <label>参考图（可选，最多 2 张 · 支持 Ctrl+V 粘贴 / 拖入）</label>
+        <button id="btnGrabRef" type="button" class="btn-mini" title="抓取当前 PS 选区或画布作为参考图">从 PS 抓取</button>
+      </div>
+      <div class="ref-slots">
+        <div id="refSlot0" class="ref-slot" data-index="0" title="点击选择、拖拽图片或直接按 Ctrl+V 粘贴">
+          <div class="ref-placeholder">+ 参考图 1<br />点击 / 拖入 / 粘贴</div>
+          <img id="refImg0" class="ref-thumb" alt="参考图 1" />
+          <button id="refClear0" type="button" class="ref-remove" title="移除参考图 1">×</button>
+        </div>
+        <div id="refSlot1" class="ref-slot" data-index="1" title="点击选择、拖拽图片或直接按 Ctrl+V 粘贴">
+          <div class="ref-placeholder">+ 参考图 2<br />点击 / 拖入 / 粘贴</div>
+          <img id="refImg1" class="ref-thumb" alt="参考图 2" />
+          <button id="refClear1" type="button" class="ref-remove" title="移除参考图 2">×</button>
+        </div>
+      </div>
+      <input id="refFileInput" type="file" accept="image/*" style="display: none;" />
+    </div>
+
+    <div id="refModeField" class="field" style="display: none;">
+      <label for="refModeSelect">参考方式</label>
+      <select id="refModeSelect">
+        <option value="object">造型/物体参考（保留原图画风与光影）</option>
+        <option value="style">画风/材质参考（保留原图结构构图）</option>
+        <option value="color">配色/光影氛围参考</option>
+        <option value="free">自由参考（完全按下方指令说明）</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <div class="field-header">
+        <label for="promptInput">修改指令（Prompt）</label>
+        <button id="btnNativePrompt" type="button" class="btn-mini" title="若旧版 PS (如 PS 2018) 无法直接打中文，点此弹出原生中文输入框">弹窗输中文</button>
+      </div>
+      <textarea id="promptInput" placeholder="例如：把选区内的建筑换成参考图的造型，保持原有水下光影与画风"></textarea>
+    </div>
+
+    <div class="grid-2">
+      <div class="field">
+        <label for="paddingInput">外扩像素 (Padding)</label>
+        <input id="paddingInput" type="number" min="0" max="1024" step="1" value="64" />
+      </div>
+      <div class="field">
+        <label for="featherInput">羽化像素 (Feather)</label>
+        <input id="featherInput" type="number" min="0" max="250" step="1" value="4" />
+      </div>
+    </div>
+
+    <label class="checkbox-row" title="自动发送带红框标注的全图缩略图给 AI，大幅提升局部与大背景的光影/画风融合度">
+      <input id="fullContextCheck" type="checkbox" checked />
+      <span>发送全图背景参考（自动感知整图光影与画风）</span>
+    </label>
+
+    <button id="runBtn" type="button" class="btn-primary">生成并贴回选区</button>
+
+    <div class="log-section">
+      <div class="log-header">
+        <label>运行日志</label>
+        <button id="clearLogBtn" type="button" class="log-clear">清空</button>
+      </div>
+      <div id="logBox" class="log-box"></div>
+      <div class="hint">提示：选区后可按 Ctrl+V 直接粘贴参考图；生成结果无损新建图层。</div>
+    </div>
+  </div>
+
+  <script src="./main.js"></script>
+</body>
+</html>

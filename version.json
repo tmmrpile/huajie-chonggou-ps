@@ -1,0 +1,11 @@
+{
+  "version": "2.1.0",
+  "notes": "新增插件内自动检测与一键在线升级，搭配顶部智能引导与报错排错条",
+  "files": [
+    "CSXS/manifest.xml",
+    "index.html",
+    "main.js",
+    "host.jsx",
+    "version.json"
+  ]
+}
