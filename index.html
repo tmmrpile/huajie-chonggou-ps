@@ -62,6 +62,12 @@
       border: 1px solid #2b4c75;
       padding: 1px 6px;
       border-radius: 3px;
+      cursor: pointer;
+    }
+
+    .header-badge:hover {
+      background-color: #294569;
+      color: #ffffff;
     }
 
     .btn-guide-toggle {
@@ -599,6 +605,121 @@
       font-size: 10px;
       color: #8c8c8c;
     }
+
+    /* 更新公告弹窗 */
+    .modal-backdrop {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 9999;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 310px;
+      max-height: 86vh;
+      display: flex;
+      flex-direction: column;
+      background: #2b2b2b;
+      border: 1px solid #4d6280;
+      border-radius: 6px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      background: linear-gradient(135deg, #1f334d, #263850);
+      border-bottom: 1px solid #3c5270;
+    }
+
+    .modal-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #ffffff;
+    }
+
+    .modal-close {
+      background: none;
+      border: none;
+      color: #b4c6de;
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0 2px;
+    }
+
+    .modal-close:hover {
+      color: #ffffff;
+    }
+
+    .modal-body {
+      padding: 11px 12px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .modal-summary {
+      font-size: 11.5px;
+      color: #9ec5fe;
+      line-height: 1.5;
+    }
+
+    .modal-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .modal-list li {
+      font-size: 11.5px;
+      color: #e4e4e4;
+      background: #222222;
+      border: 1px solid #3c3c3c;
+      border-radius: 4px;
+      padding: 6px 8px;
+      line-height: 1.5;
+    }
+
+    .modal-notice {
+      font-size: 11px;
+      color: #8ee8ab;
+      background: #1d3224;
+      border: 1px solid #2d5a3b;
+      border-radius: 4px;
+      padding: 6px 8px;
+      line-height: 1.45;
+      display: none;
+    }
+
+    .modal-foot {
+      padding: 8px 12px 10px;
+      border-top: 1px solid #3d3d3d;
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .modal-foot .btn-primary {
+      padding: 6px 14px;
+      font-size: 12px;
+    }
   </style>
 </head>
 <body>
@@ -608,7 +729,7 @@
       <div class="header-right">
         <button id="btnCheckUpdate" type="button" class="btn-update" title="在线检查是否有新版本并一键升级">检查更新</button>
         <button id="btnToggleGuide" type="button" class="btn-guide-toggle" title="显示/隐藏智能新手引导与排错提示">引导</button>
-        <span class="header-badge">v2.1.0</span>
+        <span id="versionBadge" class="header-badge" title="点击查看当前版本更新公告">v2.1.1</span>
       </div>
     </div>
 
@@ -724,6 +845,24 @@
       </div>
       <div id="logBox" class="log-box"></div>
       <div class="hint">提示：选区后可按 Ctrl+V 直接粘贴参考图；生成结果无损新建图层。</div>
+    </div>
+  </div>
+
+  <!-- 更新公告弹窗 -->
+  <div id="changelogModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <span id="changelogTitle" class="modal-title">🎉 更新公告</span>
+        <button id="changelogCloseBtn" type="button" class="modal-close" title="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="changelogSummary" class="modal-summary"></div>
+        <ul id="changelogList" class="modal-list"></ul>
+        <div id="changelogNotice" class="modal-notice"></div>
+      </div>
+      <div class="modal-foot">
+        <button id="changelogOkBtn" type="button" class="btn-primary">太棒了，知道了</button>
+      </div>
     </div>
   </div>
 

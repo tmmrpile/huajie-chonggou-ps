@@ -11,9 +11,19 @@
   const urlMod = require("url");
   const childProcess = require("child_process");
 
-  const APP_VERSION = "2.1.0";
+  const APP_VERSION = "2.1.1";
   const UPDATE_REPO = "tmmrpile/huajie-chonggou-ps";
   const UPDATE_BRANCHES = ["main", "master"];
+  const FALLBACK_CHANGELOG = {
+    version: APP_VERSION,
+    title: `画界重构 AI v${APP_VERSION} 更新公告`,
+    notes: "新增版本更新公告弹窗，以后每次升级完自动告诉你更新了啥！",
+    changelog: [
+      "📣 新增「更新公告弹窗」：每次在线升级完成、或重启 PS 首次打开新版时，自动弹出本次更新亮点。",
+      "📌 点击右上角版本号（v2.1.1）可随时重温当前版本的更新说明。",
+      "🚀 搭配云端一键升级 + 顶部智能排错引导条，彻底告别反复解压安装包！"
+    ]
+  };
 
   const APIYI_BASE = "https://api.apiyi.com/v1";
   const REGISTER_URL = "https://api.apiyi.com/register/?aff_code=Uuipn8V9oVvt";
@@ -27,7 +37,8 @@
     feather: "apiyi_ps_inpaint_feather",
     fullContext: "apiyi_ps_inpaint_full_context",
     refMode: "apiyi_ps_inpaint_ref_mode",
-    guideDismissed: "apiyi_ps_inpaint_guide_dismissed"
+    guideDismissed: "apiyi_ps_inpaint_guide_dismissed",
+    lastSeenVersion: "apiyi_ps_inpaint_last_seen_version"
   };
 
   // 参考图槽位状态（最多 2 张）
@@ -39,6 +50,14 @@
   // DOM 元素
   const btnCheckUpdate = document.getElementById("btnCheckUpdate");
   const btnToggleGuide = document.getElementById("btnToggleGuide");
+  const versionBadge = document.getElementById("versionBadge");
+  const changelogModal = document.getElementById("changelogModal");
+  const changelogTitle = document.getElementById("changelogTitle");
+  const changelogSummary = document.getElementById("changelogSummary");
+  const changelogList = document.getElementById("changelogList");
+  const changelogNotice = document.getElementById("changelogNotice");
+  const changelogCloseBtn = document.getElementById("changelogCloseBtn");
+  const changelogOkBtn = document.getElementById("changelogOkBtn");
   const guideBar = document.getElementById("guideBar");
   const guideTitle = document.getElementById("guideTitle");
   const guideDesc = document.getElementById("guideDesc");
@@ -1195,6 +1214,73 @@
     }
   }
 
+  // ---------- 更新公告弹窗 ----------
+  function showChangelogModal(info, noticeText) {
+    if (!changelogModal) return;
+    const ver = (info && info.version) || APP_VERSION;
+    const title = (info && info.title) || `画界重构 AI v${ver} 更新公告`;
+    const notes = (info && info.notes) || "";
+    const items =
+      info && Array.isArray(info.changelog) && info.changelog.length > 0
+        ? info.changelog
+        : notes
+        ? [notes]
+        : ["优化了使用体验并修复了已知问题。"];
+
+    changelogTitle.textContent = `🎉 ${title}`;
+    changelogSummary.textContent = notes;
+    changelogSummary.style.display = notes ? "block" : "none";
+
+    changelogList.innerHTML = "";
+    for (const line of items) {
+      const li = document.createElement("li");
+      li.textContent = String(line);
+      changelogList.appendChild(li);
+    }
+
+    if (noticeText) {
+      changelogNotice.textContent = noticeText;
+      changelogNotice.style.display = "block";
+    } else {
+      changelogNotice.textContent = "";
+      changelogNotice.style.display = "none";
+    }
+
+    changelogModal.classList.add("open");
+  }
+
+  function closeChangelogModal() {
+    if (changelogModal) {
+      changelogModal.classList.remove("open");
+    }
+  }
+
+  function readLocalVersionMeta() {
+    try {
+      const dirs = getInstalledPluginDirs();
+      for (const dir of dirs) {
+        const verFile = path.join(dir, "version.json");
+        if (fs.existsSync(verFile)) {
+          const raw = fs.readFileSync(verFile, "utf8").replace(/^\uFEFF/, "");
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.version) {
+            return parsed;
+          }
+        }
+      }
+    } catch (_) {}
+    return FALLBACK_CHANGELOG;
+  }
+
+  function checkAndShowPostUpdateAnnouncement() {
+    const lastSeen = localStorage.getItem(STORAGE_KEYS.lastSeenVersion) || "";
+    if (lastSeen !== APP_VERSION) {
+      localStorage.setItem(STORAGE_KEYS.lastSeenVersion, APP_VERSION);
+      const localMeta = readLocalVersionMeta();
+      showChangelogModal(localMeta, "");
+    }
+  }
+
   // ---------- 在线检查更新与一键升级（GitHub Raw） ----------
   function ensureDirSync(dirPath) {
     if (!dirPath || fs.existsSync(dirPath)) return;
@@ -1310,7 +1396,9 @@
             return {
               branch: branch,
               version: String(data.version).trim(),
+              title: String(data.title || "").trim(),
               notes: String(data.notes || "").trim(),
+              changelog: Array.isArray(data.changelog) ? data.changelog : [],
               files:
                 Array.isArray(data.files) && data.files.length > 0
                   ? data.files
@@ -1454,6 +1542,10 @@
         "所有插件文件已自动更新到位，你的 APIYI Key 和设置已完整保留。关闭并重新打开 Photoshop 即可使用新版！",
         null,
         true
+      );
+      showChangelogModal(
+        remoteInfo,
+        "✅ 新版本文件已自动覆盖到位，你的 APIYI Key 已完整保留。请关闭并重启 Photoshop 生效！"
       );
     } catch (err) {
       appendLog(`在线升级失败：${err.message || String(err)}`, "error");
@@ -2125,6 +2217,16 @@
       }
     });
 
+    versionBadge.addEventListener("click", () => {
+      showChangelogModal(readLocalVersionMeta(), "");
+    });
+
+    changelogCloseBtn.addEventListener("click", closeChangelogModal);
+    changelogOkBtn.addEventListener("click", closeChangelogModal);
+    changelogModal.addEventListener("click", (e) => {
+      if (e.target === changelogModal) closeChangelogModal();
+    });
+
     btnRefreshBalance.addEventListener("click", () => refreshBalance(false));
 
     modelSelect.addEventListener("change", () => {
@@ -2187,8 +2289,9 @@
 
     registerCepKeyboardInterest();
     updateIdleGuide(false);
+    checkAndShowPostUpdateAnnouncement();
 
-    appendLog(`画界重构 AI v${APP_VERSION} 已就绪：支持在线一键升级、智能引导排错、参考图与语义选区。`, "info");
+    appendLog(`画界重构 AI v${APP_VERSION} 已就绪：支持在线一键升级、更新公告弹窗、智能引导与语义选区。`, "info");
     if (savedKey) {
       refreshBalance(true);
     }
